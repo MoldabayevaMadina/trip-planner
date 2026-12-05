@@ -5,6 +5,9 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework.exceptions import ValidationError
+from rest_framework_simplejwt.exceptions import TokenError
+
 
 from .auth_serializers import ChangePasswordSerializer, RegisterSerializer, UserSerializer
 from .models import Profile
@@ -67,3 +70,27 @@ class ChangePasswordView(APIView):
         request.user.set_password(serializer.validated_data["new_password"])
         request.user.save()
         return Response({"detail": "Password changed."})
+
+class LogoutSerializer(serializers.Serializer):
+    refresh = serializers.CharField()
+
+
+@extend_schema(summary="Log out: revoke the refresh token",
+               responses={200: inline_serializer(name="LogoutResponse", fields={"detail": serializers.CharField()})})
+class LogoutView(APIView):
+    """POST /api/auth/logout/ {"refresh": "..."} — the refresh token goes to the blacklist and can't be used again."""
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = LogoutSerializer
+
+    def post(self, request):
+        data = LogoutSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        try:
+            token = RefreshToken(data.validated_data["refresh"])
+            if str(token.get("user_id")) != str(request.user.pk):
+                raise ValidationError({"refresh": "This refresh token belongs to another user."})
+            token.blacklist()
+        except TokenError:
+            raise ValidationError({"refresh": "The refresh token is invalid or already revoked."})
+        return Response({"detail": "Logged out."})

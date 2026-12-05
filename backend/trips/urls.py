@@ -11,6 +11,8 @@ urlpatterns = [
     path("auth/refresh/", TokenRefreshView.as_view(), name="auth-refresh"),
     path("auth/me/", auth_views.MeView.as_view(), name="auth-me"),
     path("auth/change-password/", auth_views.ChangePasswordView.as_view(), name="auth-change-password"),
+    path("auth/logout/", auth_views.LogoutView.as_view(), name="auth-logout"),
+    
     # Trips
     path("trips/", views.TripListCreate.as_view(), name="trip-list"),
     path("trips/<int:pk>/", views.TripDetail.as_view(), name="trip-detail"),

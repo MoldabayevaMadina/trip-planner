@@ -25,7 +25,7 @@ docker compose exec backend python manage.py seed_demo
 | API docs (Swagger UI) | http://localhost:8080/api/docs/ |
 | Admin | http://localhost:8080/admin/ (credentials from `DJANGO_SUPERUSER_*` in `.env`) |
 
-**Demo login:** `demo` / `TripPlanner2026!`. This is a demo-only password created by `seed_demo`. It can be changed with the `DEMO_PASSWORD` variable in `.env` before seeding.
+**Accounts:** open http://localhost:8080, press **Sign up** and create your own account. No credentials are stored in the repository or in the frontend code.
 
 ### Demo data
 
@@ -33,13 +33,17 @@ docker compose exec backend python manage.py seed_demo
 
 | Table | Records |
 |---|---|
-| Users + Profiles | 10 users (`demo`, `aigerim`, `daniyar`, `madina`, `timur`, `zhanna`, `arman`, `dana`, `nurlan`, `alina`), each with a profile |
+| Users + Profiles | 10 travellers, each with a profile |
 | Countries | 12 (some marked visa-free) |
 | Places | 40 |
-| Trips | 15 (`demo` has 6, every other user has 1) |
+| Trips | 15 (one traveller has 6, the others 1 each) |
 | Days, Visits | a day for every date of every trip, places planned on the days |
 
-Dates are counted from the day you run the command, no external services are called, and running it again does not duplicate anything. The visa information is demo data: check official sources before a real trip.
+Dates are counted from the day you run the command, no external services are called, and running it again does not duplicate anything.
+
+The demo users only own the demo data: they get an **unusable password**, so nobody can log in as them. There is no password in the code. For a local demonstration you can set `DEMO_PASSWORD` in your own `.env` (it is git-ignored) before running `seed_demo`; the password is stored only as a hash.
+
+The visa information is demo data: check official sources before a real trip.
 
 ## Features
 
@@ -241,12 +245,12 @@ Log in and use the token:
 
 ```http
 POST /api/auth/login/
-{"username": "demo", "password": "TripPlanner2026!"}
+{"username": "aruzhan", "password": "<your password>"}
 → 200 {"access": "eyJ...", "refresh": "eyJ..."}
 
 GET /api/trips/
 Authorization: Bearer eyJ...
-→ 200 [ ...only the trips of "demo"... ]
+→ 200 [ ...only the trips of this user... ]
 ```
 
 Create a trip:
@@ -262,7 +266,7 @@ Content-Type: application/json
 `201 Created`
 
 ```json
-{"id": 16, "title": "Istanbul with friends", "city": "Istanbul", "owner": "demo",
+{"id": 16, "title": "Istanbul with friends", "city": "Istanbul", "owner": "aruzhan",
  "country": {"id": 1, "code": "TR", "name": "Turkey", "visa_free": true},
  "latitude": 41.006381, "longitude": 28.9758715, "start_date": "2026-12-20", "end_date": "2026-12-23",
  "places_count": 0, "created_at": "2026-11-27T14:30:00+05:00"}
@@ -272,7 +276,7 @@ Update the profile and change the password:
 
 ```http
 PATCH /api/auth/me/
-{"username": "demo_traveler", "profile": {"home_city": "Almaty"}}
+{"username": "aruzhan_travels", "profile": {"home_city": "Almaty"}}
 → 200 (updated user)
 
 POST /api/auth/change-password/

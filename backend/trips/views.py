@@ -14,6 +14,7 @@ from rest_framework.response import Response
 
 from . import filters
 from .models import Country, Day, Place, Trip, Visit
+from .pagination import StandardPagination
 from .serializers import (CountrySerializer, DaySerializer, DayShortSerializer, PlaceSerializer,
                           PopularPlaceSerializer, TripCopySerializer, TripSerializer,
                           VisitCreateSerializer, VisitSerializer)
@@ -51,6 +52,13 @@ def country_from(geo):
 
 TRIP_STATUSES = ["upcoming", "current", "past"]
 TRIP_ORDERING = ["start_date", "-start_date", "title", "-title", "city", "-city", "created_at", "-created_at"]
+PLACE_ORDERING = ["name", "-name", "category", "-category", "created_at", "-created_at"]
+COUNTRY_ORDERING = ["name", "-name", "code", "-code", "trips_count", "-trips_count"]
+
+PAGE_PARAMETERS = [
+    OpenApiParameter("page", int, description="Page number, starts from 1"),
+    OpenApiParameter("page_size", int, description="Items per page, 1–50 (default 10)"),
+]
 
 
 def trips_queryset():
@@ -78,12 +86,14 @@ def my_trips(request):
     OpenApiParameter("search", str, description="Search in title and city"),
     OpenApiParameter("status", str, enum=TRIP_STATUSES, description="Compared with today"),
     OpenApiParameter("ordering", str, enum=TRIP_ORDERING, description="Sort order, - means descending"),
+    *PAGE_PARAMETERS,
 ])
 class TripListCreate(generics.ListCreateAPIView):
-    """GET /api/trips/ — my trips with filters. POST — create a trip (the city is geocoded, days are created)."""
+    """GET /api/trips/ — my trips: filters, search, sorting, pagination. POST — create a trip."""
 
     permission_classes = [IsAuthenticated]
     serializer_class = TripSerializer
+    pagination_class = StandardPagination
 
     def get_queryset(self):
         params = self.request.query_params
@@ -418,12 +428,14 @@ class DayVisits(generics.ListCreateAPIView):
     OpenApiParameter("date", str, description="Only visits on this date, YYYY-MM-DD"),
     OpenApiParameter("visited", bool, description="true / false"),
     OpenApiParameter("category", str, enum=Place.Category.values, description="Category of the place"),
+    *PAGE_PARAMETERS,
 ])
 class VisitList(generics.ListAPIView):
-    """GET /api/visits/?trip=&date=&visited=&category= — all my planned places with filters."""
+    """GET /api/visits/?trip=&date=&visited=&category=&page= — all my planned places with filters."""
 
     permission_classes = [IsAuthenticated]
     serializer_class = VisitSerializer
+    pagination_class = StandardPagination
 
     def get_queryset(self):
         params = self.request.query_params
@@ -463,17 +475,21 @@ class VisitDetail(generics.RetrieveUpdateDestroyAPIView):
 
 @extend_schema(parameters=[
     OpenApiParameter("category", str, enum=Place.Category.values, description="Category of the place"),
-    OpenApiParameter("search", str, description="Name contains the text"),
+    OpenApiParameter("search", str, description="Name or address contains the text"),
     OpenApiParameter("trip", int, description="Only places planned in this trip of mine (needs login)"),
+    OpenApiParameter("ordering", str, enum=PLACE_ORDERING, description="Sort order, - means descending"),
+    *PAGE_PARAMETERS,
 ])
 class PlaceList(generics.ListAPIView):
-    """GET /api/places/?category=&search=&trip= — the shared catalog of places (public)."""
+    """GET /api/places/?category=&search=&trip=&ordering=&page= — the shared catalog of places (public)."""
 
     serializer_class = PlaceSerializer
+    pagination_class = StandardPagination
 
     def get_queryset(self):
         params = self.request.query_params
-        qs = Place.objects.all()
+        ordering = filters.get_choice(params, "ordering", PLACE_ORDERING) or "name"
+        qs = Place.objects.order_by(ordering, "id")
 
         category = filters.get_choice(params, "category", Place.Category.values)
         if category:
@@ -481,7 +497,7 @@ class PlaceList(generics.ListAPIView):
 
         search = params.get("search")
         if search:
-            qs = qs.filter(name__icontains=search)
+            qs = qs.filter(Q(name__icontains=search) | Q(address__icontains=search))
 
         trip = filters.get_int(params, "trip")
         if trip is not None:   # places of one of my trips
@@ -558,17 +574,31 @@ def countries_queryset(user):
 
 @extend_schema(parameters=[
     OpenApiParameter("visa_free", bool, description="Only visa-free (true) or visa (false) countries"),
+    OpenApiParameter("search", str, description="Name or ISO code contains the text"),
+    OpenApiParameter("ordering", str, enum=COUNTRY_ORDERING, description="Sort order, - means descending"),
+    *PAGE_PARAMETERS,
 ])
 class CountryList(generics.ListAPIView):
-    """GET /api/countries/ — countries (public; created automatically when a city is geocoded)."""
+    """GET /api/countries/?visa_free=&search=&ordering=&page= — countries (public)."""
 
     serializer_class = CountrySerializer
+    pagination_class = StandardPagination
 
     def get_queryset(self):
+        params = self.request.query_params
         qs = countries_queryset(self.request.user)
-        visa_free = filters.get_bool(self.request.query_params, "visa_free")
+
+        visa_free = filters.get_bool(params, "visa_free")
         if visa_free is not None:
             qs = qs.filter(visa_free=visa_free)
+
+        search = params.get("search")
+        if search:
+            qs = qs.filter(Q(name__icontains=search) | Q(code__iexact=search))
+
+        ordering = filters.get_choice(params, "ordering", COUNTRY_ORDERING)
+        if ordering:
+            qs = qs.order_by(ordering, "id")
         return qs
 
 
@@ -679,5 +709,3 @@ def geocode_search(request):
     if len(query) < 2:
         raise ValidationError({"q": "Send at least 2 characters, e.g. ?q=Galata Tower, Istanbul"})
     return Response(asdict(geocode_or_error(query, "q")))
-
-

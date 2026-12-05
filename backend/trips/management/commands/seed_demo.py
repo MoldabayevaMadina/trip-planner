@@ -4,10 +4,12 @@ python manage.py seed_demo
 Fills the database with demo data, at least 10 rows in every table of the app:
 10 users with profiles, 12 countries, 40 places, 15 trips with their days and visits.
 
-- The main demo account is "demo": it owns most trips (past, current and upcoming, two of them
-  in Istanbul with shared places). Nine more travellers own one trip each.
-- All demo users have the password from the DEMO_PASSWORD environment variable
-  (default "TripPlanner2026!"). It is a demo password: never use it for real accounts.
+- "asel" owns most trips (past, current and upcoming, two of them in Istanbul with shared places).
+  Nine more travellers own one trip each.
+- No password is written in the code. By default the demo users get an UNUSABLE password:
+  they only own the demo data and nobody can log in as them. Real users sign up in the app.
+- For a local demo you may set DEMO_PASSWORD in your own .env (never committed): then the demo
+  users get that password (stored as a hash). Running the command again applies the current setting.
 - No external services are called: coordinates are written here. Dates are counted from today.
 - Safe to run again: existing users, countries, places and trips (same owner and title) are skipped.
 - Visa information is DEMO data, check official sources before a real trip.
@@ -25,7 +27,7 @@ S, M, F, W, SH, O = "sight", "museum", "food", "walk", "shopping", "other"
 
 USERS = {
     # username: (first name, home city, bio)
-    "demo": ("Demo", "Almaty", "The main demo account: most trips belong to me."),
+    "asel": ("Asel", "Almaty", "City breaks, museums and good coffee."),
     "aigerim": ("Aigerim", "Almaty", "Art and museums lover."),
     "daniyar": ("Daniyar", "Astana", "Football and street food."),
     "madina": ("Madina", "Shymkent", "K-pop and skincare shopping."),
@@ -99,27 +101,27 @@ PLACES = {
 
 # owner, start (days from today), length in days; plan: one list per day of (place, "HH:MM" or None, visited)
 TRIPS = [
-    # ---------- the main demo account ----------
-    dict(owner="demo", title="Istanbul in autumn", city="Istanbul", country="TR", lat=41.0082, lon=28.9784,
+    # ---------- the most active traveller ----------
+    dict(owner="asel", title="Istanbul in autumn", city="Istanbul", country="TR", lat=41.0082, lon=28.9784,
          start=-40, length=4, notes={0: "Old city & museums"},
          plan=[[("hagia", "10:00", True), ("bazaar", "14:00", True), ("eminonu", "18:30", True)],
                [("galata", "11:00", True), ("topkapi", "15:00", False)], [], []]),
-    dict(owner="demo", title="Tbilisi weekend", city="Tbilisi", country="GE", lat=41.7151, lon=44.8271,
+    dict(owner="asel", title="Tbilisi weekend", city="Tbilisi", country="GE", lat=41.7151, lon=44.8271,
          start=-1, length=4, notes={1: "Sulfur baths in the evening"},
          plan=[[("narikala", "11:00", True), ("rustaveli", "17:00", True)],
                [("drybridge", "12:00", False), ("baths", "19:00", False)], [], []]),
-    dict(owner="demo", title="Dubai with family", city="Dubai", country="AE", lat=25.2048, lon=55.2708,
+    dict(owner="asel", title="Dubai with family", city="Dubai", country="AE", lat=25.2048, lon=55.2708,
          start=14, length=5, notes={0: "Arrival day, take it easy"},
          plan=[[("marina", "19:00", False)], [("burj", "10:00", False), ("mall", "13:00", False)],
                [("future", "11:00", False)], [], []]),
-    dict(owner="demo", title="Istanbul again", city="Istanbul", country="TR", lat=41.0082, lon=28.9784,
+    dict(owner="asel", title="Istanbul again", city="Istanbul", country="TR", lat=41.0082, lon=28.9784,
          start=30, length=3, notes={},
          plan=[[("galata", "10:00", False), ("eminonu", None, False)], [("hagia", "09:30", False)], []]),
-    dict(owner="demo", title="Paris in winter", city="Paris", country="FR", lat=48.8566, lon=2.3522,
+    dict(owner="asel", title="Paris in winter", city="Paris", country="FR", lat=48.8566, lon=2.3522,
          start=60, length=5, notes={1: "Museum day"},
          plan=[[("eiffel", "18:00", False)], [("louvre", "10:00", False), ("flore", "16:00", False)],
                [("montmartre", "11:00", False)], [], []]),
-    dict(owner="demo", title="Tokyo in spring", city="Tokyo", country="JP", lat=35.6762, lon=139.6503,
+    dict(owner="asel", title="Tokyo in spring", city="Tokyo", country="JP", lat=35.6762, lon=139.6503,
          start=120, length=7, notes={0: "Jet lag: short walk only"},
          plan=[[("shibuya", "20:00", False)], [("sensoji", "09:00", False), ("tnm", "14:00", False)],
                [("tsukiji", "08:00", False)], [], [], [], []]),
@@ -162,15 +164,18 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
-        password = os.environ.get("DEMO_PASSWORD", "TripPlanner2026!")
+        # No default password: without DEMO_PASSWORD nobody can log in as a demo user
+        password = os.environ.get("DEMO_PASSWORD", "").strip()
 
         users = {}
         for username, (first_name, home_city, bio) in USERS.items():
             user, created = User.objects.get_or_create(username=username, defaults={
                 "first_name": first_name, "email": f"{username}@example.com"})
-            if created:
-                user.set_password(password)     # stored as a hash
-                user.save()
+            if password:
+                user.set_password(password)     # stored as a hash, never as text
+            else:
+                user.set_unusable_password()    # login is impossible
+            user.save()
             Profile.objects.get_or_create(user=user, defaults={"home_city": home_city, "bio": bio})
             users[username] = user
 
@@ -220,4 +225,7 @@ class Command(BaseCommand):
             f"trips: {Trip.objects.count()}, days: {Day.objects.count()}, "
             f"places: {Place.objects.count()}, visits: {Visit.objects.count()}."
         ))
-        self.stdout.write(f'Log in as "demo" (or any demo user) with the password "{password}".')
+        if password:
+            self.stdout.write("Demo users can log in with the DEMO_PASSWORD from your .env.")
+        else:
+            self.stdout.write("Demo users can't log in (no DEMO_PASSWORD). Sign up in the app to get your own account.")
