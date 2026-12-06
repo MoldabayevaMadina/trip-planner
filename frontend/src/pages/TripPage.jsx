@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api } from '../api'
 import { useApi } from '../hooks/useApi'
+import { daysService, placesService, tripsService, visitsService } from '../services'
 import { countdown, formatDayLong, formatRange, tripDays } from '../utils/dates'
 import DayStrip from '../components/DayStrip'
 import AddPlaceForm from '../components/AddPlaceForm'
@@ -18,7 +18,7 @@ export default function TripPage() {
   const [picked, setPicked] = useState(null)          // [lat, lng] of a click on the map
 
   // GET /api/trips/{id}/days/ → { trip, days: [{ id, date, weather, visits: [...] }], weather_available }
-  const plan = useApi(`/trips/${id}/days/`)
+  const plan = useApi(() => tripsService.days(id), `trip-days-${id}`)
 
   if (plan.error) {
     return (
@@ -47,8 +47,8 @@ export default function TripPage() {
 
   async function deleteTrip() {
     try {
-      await api(`/trips/${trip.id}/`, { method: 'DELETE' })
-      navigate('/')
+      await tripsService.remove(trip.id)
+      navigate('/trips')
     } catch (error) {
       setConfirmDelete(false)
       setActionError(error.message)
@@ -56,19 +56,19 @@ export default function TripPage() {
   }
 
   async function addPlace(body) {
-    await api(`/days/${day.id}/visits/`, { method: 'POST', body })   // errors are shown by the form
+    await daysService.addVisit(day.id, body)   // errors are shown by the form
     setPicked(null)
     plan.reload()
   }
 
-    /**
+  /**
    * Saves the edit form of a visit with up to two requests:
    * the place itself (name, category) and the visit (time, day).
    * Errors are thrown, so the edit form shows them.
    */
   async function saveVisit(visit, { name, category, time, day: dayId }) {
     if (name !== visit.name || category !== visit.category) {
-      await api(`/places/${visit.place}/`, { method: 'PATCH', body: { name, category } })
+      await placesService.update(visit.place, { name, category })
     }
 
     const changes = {}
@@ -76,7 +76,7 @@ export default function TripPage() {
     if (time !== oldTime) changes.time = time || null      // empty field → no time
     if (dayId !== visit.day) changes.day = dayId           // move to another day of this trip
     if (Object.keys(changes).length > 0) {
-      await api(`/visits/${visit.id}/`, { method: 'PATCH', body: changes })
+      await visitsService.update(visit.id, changes)
     }
 
     plan.reload()
@@ -117,7 +117,7 @@ export default function TripPage() {
 
       <DayStrip days={days} selectedId={day?.id} onSelect={selectDay} />
 
-            {day && (
+      {day && (
         <section className="day-section">
           <div className="day-head">
             <h2>{formatDayLong(day.date)}</h2>
@@ -153,14 +153,13 @@ export default function TripPage() {
             onCancelPoint={() => setPicked(null)}
           />
 
-          
           <VisitList
             visits={day.visits}
             days={days}
             onToggle={(visit) =>
-              run(() => api(`/visits/${visit.id}/`, { method: 'PATCH', body: { visited: !visit.visited } }))}
+              run(() => visitsService.update(visit.id, { visited: !visit.visited }))}
             onDelete={(visit) =>
-              run(() => api(`/visits/${visit.id}/`, { method: 'DELETE' }))}
+              run(() => visitsService.remove(visit.id))}
             onSave={saveVisit}
           />
         </section>

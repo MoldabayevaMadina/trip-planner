@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api } from '../api'
 import { useApi } from '../hooks/useApi'
+import { tripsService } from '../services'
 import { tripDays } from '../utils/dates'
 import Field from '../components/Field'
 
@@ -15,7 +15,7 @@ export default function TripFormPage() {
 }
 
 function EditTrip({ id }) {
-  const trip = useApi(`/trips/${id}/`)
+  const trip = useApi(() => tripsService.get(id), `trip-${id}`)
   if (trip.error) return <p className="error">{trip.error.message}</p>
   if (!trip.data) return <p className="muted">Loading…</p>
   return <TripForm trip={trip.data} />
@@ -72,8 +72,8 @@ function TripForm({ trip }) {
     }
     try {
       const saved = isEdit
-        ? await api(`/trips/${trip.id}/`, { method: 'PATCH', body })
-        : await api('/trips/', { method: 'POST', body })
+        ? await tripsService.update(trip.id, body)
+        : await tripsService.create(body)
       navigate(`/trips/${saved.id}`)
     } catch (error) {
       // 400 → {"city": ["Couldn't find ..."]} under the field; 503 and others → above the buttons

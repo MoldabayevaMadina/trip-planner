@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useApi } from '../hooks/useApi'
 import { useAuth } from '../auth/useAuth'
+import { countriesService, placesService } from '../services'
 import { CATEGORY_ICONS } from '../utils/places'
 
 const FEATURES = [
@@ -18,8 +19,8 @@ function flag(code) {
 /** / — public: what the app does + data from the public API (popular places, visa-free countries). */
 export default function HomePage() {
   const { user } = useAuth()
-  const popular = useApi('/places/popular/?limit=6')
-  const visaFree = useApi('/countries/?visa_free=true')
+  const popular = useApi(() => placesService.popular(6), 'popular')
+  const visaFree = useApi(() => countriesService.list({ visa_free: true, page_size: 50 }), 'visa-free')
 
   return (
     <div className="home">
@@ -73,7 +74,7 @@ export default function HomePage() {
         <h2 className="section-title">Visa-free countries</h2>
         {visaFree.error && <p className="error">{visaFree.error.message}</p>}
         <div className="country-chips">
-          {visaFree.data?.map((country) => (
+          {visaFree.data?.results.map((country) => (
             <span key={country.id} className="country-chip">
               {flag(country.code)} {country.name}
               {country.visa_free_days && <b> · {country.visa_free_days} days</b>}

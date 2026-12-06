@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useApi } from '../hooks/useApi'
+import { placesService } from '../services'
 import { CATEGORIES, CATEGORY_ICONS } from '../utils/places'
 import { formatDay } from '../utils/dates'
 
@@ -59,7 +60,7 @@ function VisitEditor({ visit, number, days, onSave, onCancel }) {
   const [saving, setSaving] = useState(false)
 
   // In how many days (of any trip) this place is planned. More than 1 → the place is shared.
-  const usage = useApi(`/places/${visit.place}/days/`)
+  const usage = useApi(() => placesService.days(visit.place), `place-days-${visit.place}`)
   const otherDays = usage.data ? usage.data.length - 1 : 0
 
   function change(field) {

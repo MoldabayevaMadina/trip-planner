@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { api } from '../api'
+import { authService } from '../services'
 import { AuthContext } from './AuthContext'
-import { clearTokens, getAccessToken, setTokens } from './tokens'
+import { clearTokens, getAccessToken, getRefreshToken, setTokens } from './tokens'
 
 /** Keeps the current user for the whole app and gives login / register / logout. */
 export default function AuthProvider({ children }) {
@@ -11,7 +11,7 @@ export default function AuthProvider({ children }) {
 
   useEffect(() => {
     if (!getAccessToken()) return
-    api('/auth/me/')
+    authService.me()
       .then(setUser)
       .catch(() => {
         clearTokens()
@@ -28,25 +28,30 @@ export default function AuthProvider({ children }) {
   }, [])
 
   const login = useCallback(async (username, password) => {
-    const tokens = await api('/auth/login/', { method: 'POST', body: { username, password }, auth: false })
+    const tokens = await authService.login(username, password)
     setTokens(tokens)                    // { access, refresh }
-    const me = await api('/auth/me/')
+    const me = await authService.me()
     setUser(me)
     return me
   }, [])
 
   const register = useCallback(async ({ username, email, password }) => {
-    const data = await api('/auth/register/', {
-      method: 'POST', body: { username, email, password }, auth: false,
-    })
+    const data = await authService.register({ username, email, password })
     setTokens({ access: data.access, refresh: data.refresh })
     setUser(data.user)
     return data.user
   }, [])
 
-  const logout = useCallback(() => {
-    clearTokens()
-    setUser(null)
+  const logout = useCallback(async () => {
+    const refresh = getRefreshToken()
+    try {
+      if (refresh) await authService.logout(refresh)   // the server revokes the refresh token
+    } catch {
+      // the token was already expired or the server is down: log out locally anyway
+    } finally {
+      clearTokens()
+      setUser(null)
+    }
   }, [])
 
   const value = useMemo(

@@ -28,6 +28,8 @@ async function refreshAccess() {
  * Calls our Django API: api('/trips/'), api('/trips/', { method: 'POST', body: {...} }).
  * Adds "Authorization: Bearer <access>" automatically. If the server answers 401,
  * gets a new access token with the refresh token and repeats the request once.
+ * If the refresh token is no longer valid either, the user is logged out and the request
+ * is repeated without a token (a guest still gets public data).
  * auth: false — for login and sign up (no token; 401 there means a wrong password).
  * Returns the JSON, or throws an Error with a readable message and the status code.
  */
@@ -41,15 +43,19 @@ export async function api(path, { method = 'GET', body, auth = true } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   })
 
-  let response = await send(getAccessToken())
+  const access = auth ? getAccessToken() : null
+  let response = await send(access)
 
-  if (response.status === 401 && auth && getRefreshToken()) {
-    const newAccess = await refreshAccess()
+  if (response.status === 401 && access) {
+    const newAccess = getRefreshToken() ? await refreshAccess() : null
     if (newAccess) {
       response = await send(newAccess)            // the same request with the new token
     } else {
-      clearTokens()                               // the refresh token expired too: log out
+      // the saved login is no longer valid (expired, revoked, or the database was reset):
+      // log out and repeat the request as a guest — public pages keep working
+      clearTokens()
       window.dispatchEvent(new Event('auth:logout'))
+      response = await send(null)
     }
   }
 

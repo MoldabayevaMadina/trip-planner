@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../api'
 import { useAuth } from '../auth/useAuth'
+import { authService } from '../services'
 import { formatDate } from '../utils/dates'
 import Field from '../components/Field'
 import Modal from '../components/Modal'
@@ -14,7 +14,7 @@ export default function ProfilePage() {
 
   // fresh data when the page opens (e.g. the number of trips could have changed)
   useEffect(() => {
-    api('/auth/me/').then(setUser).catch(() => {})
+    authService.me().then(setUser).catch(() => {})
   }, [setUser])
 
   // the notice disappears after 4 seconds
@@ -130,13 +130,10 @@ function ProfileForm({ user, onSaved, onCancel }) {
     }
     setSaving(true)
     try {
-      const updated = await api('/auth/me/', {
-        method: 'PATCH',
-        body: {
-          username: values.username.trim(),
-          email: values.email.trim(),
-          profile: { home_city: values.home_city.trim(), bio: values.bio.trim() },
-        },
+      const updated = await authService.updateMe({
+        username: values.username.trim(),
+        email: values.email.trim(),
+        profile: { home_city: values.home_city.trim(), bio: values.bio.trim() },
       })
       onSaved(updated)
     } catch (error) {
@@ -193,10 +190,7 @@ function PasswordForm({ onDone, onCancel }) {
 
     setSaving(true)
     try {
-      await api('/auth/change-password/', {
-        method: 'POST',
-        body: { old_password: values.old_password, new_password: values.new_password },
-      })
+      await authService.changePassword(values.old_password, values.new_password)
       onDone()
     } catch (error) {
       setErrors(error.status === 400 && error.data ? flatErrors(error.data) : { form: error.message })

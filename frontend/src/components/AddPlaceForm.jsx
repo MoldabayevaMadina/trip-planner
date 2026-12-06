@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useApi } from '../hooks/useApi'
 import { useDebounced } from '../hooks/useDebounced'
+import { placesService } from '../services'
 import { CATEGORIES } from '../utils/places'
 
 /**
@@ -23,12 +24,13 @@ export default function AddPlaceForm({ tripId, city, point, onAdd, onCancelPoint
 
   // search only in "by name" mode, after 3 letters, 300 ms after the last key press
   const query = useDebounced(name.trim(), 300)
-  const searchPath = !point && !chosen && query.length >= 3
-    ? `/places/suggest/?q=${encodeURIComponent(query)}&trip=${tripId}`
-    : null
-  const suggestions = useApi(searchPath)
+  const searching = !point && !chosen && query.length >= 3
+  const suggestions = useApi(
+    () => placesService.suggest(query, tripId),
+    searching ? `suggest-${tripId}-${query}` : null,     // null → nothing is loaded
+  )
   const items = suggestions.data ?? []
-  const showList = open && searchPath !== null
+  const showList = open && searching
 
   function typeName(event) {
     setName(event.target.value)

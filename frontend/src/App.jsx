@@ -13,15 +13,14 @@ export default function App() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
 
-  function handleLogout() {
-    logout()
+  async function handleLogout() {
+    await logout()          // revokes the refresh token on the server, then clears the tokens
     navigate('/login')
   }
 
   return (
     <>
       <header className="topbar">
-        {/* <Link to={user ? '/trips' : '/'} className="brand">🧭 <span>Trip Planner</span></Link> */}
         <Link to="/" className="brand">🧭 <span>Trip Planner</span></Link>
         <nav>
           {user && <NavLink to="/trips">My trips</NavLink>}
