@@ -49,6 +49,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/TokenObtainPair'
           description: ''
+  /api/auth/logout/:
+    post:
+      operationId: auth_logout_create
+      description: 'POST /api/auth/logout/ {"refresh": "..."} — the refresh token
+        goes to the blacklist and can''t be used again.'
+      summary: 'Log out: revoke the refresh token'
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Logout'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutResponse'
+          description: ''
   /api/auth/me/:
     get:
       operationId: auth_me_retrieve
@@ -159,9 +182,36 @@ paths:
   /api/countries/:
     get:
       operationId: countries_list
-      description: GET /api/countries/ — countries (public; created automatically
-        when a city is geocoded).
+      description: GET /api/countries/?visa_free=&search=&ordering=&page= — countries
+        (public).
       parameters:
+      - in: query
+        name: ordering
+        schema:
+          type: string
+          enum:
+          - -code
+          - -name
+          - -trips_count
+          - code
+          - name
+          - trips_count
+        description: Sort order, - means descending
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, starts from 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Items per page, 1–50 (default 10)
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Name or ISO code contains the text
       - in: query
         name: visa_free
         schema:
@@ -177,9 +227,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Country'
+                $ref: '#/components/schemas/PaginatedCountryList'
           description: ''
   /api/countries/{id}/:
     get:
@@ -491,8 +539,8 @@ paths:
   /api/places/:
     get:
       operationId: places_list
-      description: GET /api/places/?category=&search=&trip= — the shared catalog of
-        places (public).
+      description: GET /api/places/?category=&search=&trip=&ordering=&page= — the
+        shared catalog of places (public).
       parameters:
       - in: query
         name: category
@@ -507,10 +555,37 @@ paths:
           - walk
         description: Category of the place
       - in: query
+        name: ordering
+        schema:
+          type: string
+          enum:
+          - -category
+          - -created_at
+          - -name
+          - category
+          - created_at
+          - name
+        description: Sort order, - means descending
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, starts from 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Items per page, 1–50 (default 10)
+      - in: query
+        name: planned
+        schema:
+          type: boolean
+        description: 'true: only places planned in at least one trip'
+      - in: query
         name: search
         schema:
           type: string
-        description: Name contains the text
+        description: Name or address contains the text
       - in: query
         name: trip
         schema:
@@ -526,9 +601,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Place'
+                $ref: '#/components/schemas/PaginatedPlaceList'
           description: ''
   /api/places/{id}/:
     get:
@@ -730,8 +803,8 @@ paths:
   /api/trips/:
     get:
       operationId: trips_list
-      description: GET /api/trips/ — my trips with filters. POST — create a trip (the
-        city is geocoded, days are created).
+      description: 'GET /api/trips/ — my trips: filters, search, sorting, pagination.
+        POST — create a trip.'
       parameters:
       - in: query
         name: city
@@ -772,6 +845,16 @@ paths:
           - start_date
           - title
         description: Sort order, - means descending
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, starts from 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Items per page, 1–50 (default 10)
       - in: query
         name: search
         schema:
@@ -800,14 +883,12 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Trip'
+                $ref: '#/components/schemas/PaginatedTripList'
           description: ''
     post:
       operationId: trips_create
-      description: GET /api/trips/ — my trips with filters. POST — create a trip (the
-        city is geocoded, days are created).
+      description: 'GET /api/trips/ — my trips: filters, search, sorting, pagination.
+        POST — create a trip.'
       parameters:
       - in: query
         name: city
@@ -848,6 +929,16 @@ paths:
           - start_date
           - title
         description: Sort order, - means descending
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, starts from 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Items per page, 1–50 (default 10)
       - in: query
         name: search
         schema:
@@ -1073,8 +1164,8 @@ paths:
   /api/visits/:
     get:
       operationId: visits_list
-      description: GET /api/visits/?trip=&date=&visited=&category= — all my planned
-        places with filters.
+      description: GET /api/visits/?trip=&date=&visited=&category=&page= — all my
+        planned places with filters.
       parameters:
       - in: query
         name: category
@@ -1094,6 +1185,16 @@ paths:
           type: string
         description: Only visits on this date, YYYY-MM-DD
       - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number, starts from 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Items per page, 1–50 (default 10)
+      - in: query
         name: trip
         schema:
           type: integer
@@ -1112,9 +1213,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Visit'
+                $ref: '#/components/schemas/PaginatedVisitList'
           description: ''
   /api/visits/{id}/:
     get:
@@ -1405,6 +1504,148 @@ components:
       required:
       - db
       - status
+    Logout:
+      type: object
+      properties:
+        refresh:
+          type: string
+      required:
+      - refresh
+    LogoutResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    PaginatedCountryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Country'
+        total_pages:
+          type: integer
+          example: 4
+        page:
+          type: integer
+          example: 2
+        page_size:
+          type: integer
+          example: 10
+    PaginatedPlaceList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Place'
+        total_pages:
+          type: integer
+          example: 4
+        page:
+          type: integer
+          example: 2
+        page_size:
+          type: integer
+          example: 10
+    PaginatedTripList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Trip'
+        total_pages:
+          type: integer
+          example: 4
+        page:
+          type: integer
+          example: 2
+        page_size:
+          type: integer
+          example: 10
+    PaginatedVisitList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Visit'
+        total_pages:
+          type: integer
+          example: 4
+        page:
+          type: integer
+          example: 2
+        page_size:
+          type: integer
+          example: 10
     PatchedCountry:
       type: object
       properties:

@@ -1,11 +1,8 @@
 {
   "info": {
-    "_postman_id": "241b3efb-c54b-4303-999f-9b6912367520",
     "name": "Trip Planner API",
-    "description": "All endpoints of the Trip Planner API with JWT authentication. The 0. Auth folder signs up a new user and saves the tokens; all other requests send Authorization: Bearer {{accessToken}} (set on the collection). Run in order with a 1000 ms delay (Nominatim allows 1 request per second).",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "_exporter_id": "59116490",
-    "_collection_link": "https://go.postman.co/collection/59116490-241b3efb-c54b-4303-999f-9b6912367520?source=collection_link"
+    "description": "All endpoints of the Trip Planner API with JWT authentication. 0. Auth signs up a new user with random passwords (nothing is hard-coded) and saves the tokens; all other requests send Authorization: Bearer {{accessToken}} (set on the collection). List endpoints are paginated: {count, total_pages, page, page_size, next, previous, results}. Run in order with a 1000 ms delay (Nominatim allows 1 request per second).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
     {
@@ -19,9 +16,13 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// a new username for every run, so the collection can be run many times",
+                  "// a new user with random passwords for every run: no credentials are stored in the collection",
+                  "const random = () => 'Tp-' + Math.random().toString(36).slice(2, 10) + '-' + Date.now().toString(36);",
                   "pm.collectionVariables.set(\"username\", \"traveler_\" + Date.now());",
-                  "pm.collectionVariables.set(\"password\", \"TripPass2026!\");"
+                  "pm.collectionVariables.set(\"password\", random());",
+                  "pm.collectionVariables.set(\"oldPassword\", \"\");",
+                  "pm.collectionVariables.set(\"newPassword\", random());",
+                  "pm.collectionVariables.set(\"wrongPassword\", random());"
                 ]
               }
             },
@@ -110,7 +111,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"OtherPass2026!\"\n}",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{wrongPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -262,7 +263,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"WrongPass2026!\"\n}",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{wrongPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -660,7 +661,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"old_password\": \"WrongPass2026!\",\n  \"new_password\": \"NewTripPass2026!\"\n}",
+              "raw": "{\n  \"old_password\": \"{{wrongPassword}}\",\n  \"new_password\": \"{{newPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -691,7 +692,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
-                  "pm.collectionVariables.set(\"password\", \"NewTripPass2026!\");"
+                  "pm.collectionVariables.set(\"oldPassword\", pm.collectionVariables.get(\"password\"));",
+                  "pm.collectionVariables.set(\"password\", pm.collectionVariables.get(\"newPassword\"));"
                 ]
               }
             }
@@ -706,7 +708,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"old_password\": \"{{password}}\",\n  \"new_password\": \"NewTripPass2026!\"\n}",
+              "raw": "{\n  \"old_password\": \"{{password}}\",\n  \"new_password\": \"{{newPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -754,7 +756,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"TripPass2026!\"\n}",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{oldPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -830,6 +832,291 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Log out without a token → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Log out: no refresh token → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error on refresh\", () => pm.expect(pm.response.json()).to.have.property(\"refresh\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Log out (revoke the refresh token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Logged out\", () => pm.expect(pm.response.json().detail).to.eql(\"Logged out.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh with the revoked token → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Token is blacklisted\", () => pm.expect(pm.response.json().detail).to.match(/blacklisted/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Log out twice → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Log in again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"accessToken\", body.access);",
+                  "pm.collectionVariables.set(\"refreshToken\", body.refresh);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
         }
       ]
     },
@@ -845,7 +1132,12 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Array\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                  "const page = pm.response.json();",
+                  "pm.test(\"Paginated: count, pages and results\", () => {",
+                  "    pm.expect(page).to.include.keys(\"count\", \"total_pages\", \"page\", \"page_size\", \"next\", \"previous\", \"results\");",
+                  "    pm.expect(page.results).to.be.an(\"array\");",
+                  "    pm.expect(page.page).to.eql(1);",
+                  "});"
                 ]
               }
             }
@@ -1732,7 +2024,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
-                  "const list = pm.response.json();",
+                  "const list = pm.response.json().results;",
                   "pm.test(\"Not empty\", () => pm.expect(list.length).to.be.above(0));",
                   "pm.test(\"Only visited\", () => list.forEach(v => pm.expect(v.visited).to.be.true));"
                 ]
@@ -1775,7 +2067,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Only sights on 2026-11-20\", () => pm.response.json().forEach(v => pm.expect(v.category).to.eql(\"sight\")));"
+                  "pm.test(\"Only sights on 2026-11-20\", () => pm.response.json().results.forEach(v => pm.expect(v.category).to.eql(\"sight\")));"
                 ]
               }
             }
@@ -1913,7 +2205,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Found\", () => pm.expect(pm.response.json().map(p => p.name)).to.include(\"Galata Tower\"));"
+                  "pm.test(\"Found\", () => pm.expect(pm.response.json().results.map(p => p.name)).to.include(\"Galata Tower\"));"
                 ]
               }
             }
@@ -2326,7 +2618,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Only visa-free\", () => pm.response.json().forEach(c => pm.expect(c.visa_free).to.be.true));"
+                  "pm.test(\"Only visa-free\", () => pm.response.json().results.forEach(c => pm.expect(c.visa_free).to.be.true));"
                 ]
               }
             }
@@ -2434,7 +2726,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
-                  "const list = pm.response.json();",
+                  "const list = pm.response.json().results;",
                   "pm.test(\"Not empty\", () => pm.expect(list.length).to.be.above(0));",
                   "pm.test(\"All visa-free\", () => list.forEach(t => pm.expect(t.country.visa_free).to.be.true));"
                 ]
@@ -2473,7 +2765,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Only Turkey, city contains 'ist'\", () => pm.response.json().forEach(t => {",
+                  "pm.test(\"Only Turkey, city contains 'ist'\", () => pm.response.json().results.forEach(t => {",
                   "    pm.expect(t.country.code).to.eql(\"TR\");",
                   "    pm.expect(t.city.toLowerCase()).to.include(\"ist\");",
                   "}));"
@@ -2517,7 +2809,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Every trip covers the date\", () => pm.response.json().forEach(t => {",
+                  "pm.test(\"Every trip covers the date\", () => pm.response.json().results.forEach(t => {",
                   "    pm.expect(t.start_date <= \"2026-11-21\" && t.end_date >= \"2026-11-21\").to.be.true;",
                   "}));"
                 ]
@@ -2556,7 +2848,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
-                  "const list = pm.response.json();",
+                  "const list = pm.response.json().results;",
                   "pm.test(\"Every trip overlaps November 2026\", () => list.forEach(t => {",
                   "    pm.expect(t.end_date >= \"2026-11-01\" && t.start_date <= \"2026-11-30\").to.be.true;",
                   "}));",
@@ -2641,7 +2933,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Found\", () => pm.expect(pm.response.json().length).to.be.above(0));"
+                  "pm.test(\"Found\", () => pm.expect(pm.response.json().results.length).to.be.above(0));"
                 ]
               }
             }
@@ -2681,7 +2973,7 @@
                   "// \"today\" on this computer and in UTC: the server may use another time zone",
                   "const now = new Date();",
                   "const days = [new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10), now.toISOString().slice(0, 10)];",
-                  "const list = pm.response.json();",
+                  "const list = pm.response.json().results;",
                   "pm.test(\"All start after today\", () => list.forEach(t => pm.expect(days.some(d => t.start_date > d)).to.be.true));"
                 ]
               }
@@ -2722,7 +3014,7 @@
                   "// \"today\" on this computer and in UTC: the server may use another time zone",
                   "const now = new Date();",
                   "const days = [new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10), now.toISOString().slice(0, 10)];",
-                  "const list = pm.response.json();",
+                  "const list = pm.response.json().results;",
                   "pm.test(\"All go today\", () => list.forEach(t => pm.expect(days.some(d => t.start_date <= d && t.end_date >= d)).to.be.true));"
                 ]
               }
@@ -2763,7 +3055,7 @@
                   "// \"today\" on this computer and in UTC: the server may use another time zone",
                   "const now = new Date();",
                   "const days = [new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10), now.toISOString().slice(0, 10)];",
-                  "const list = pm.response.json();",
+                  "const list = pm.response.json().results;",
                   "pm.test(\"All ended before today\", () => list.forEach(t => pm.expect(days.some(d => t.end_date < d)).to.be.true));"
                 ]
               }
@@ -2801,7 +3093,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
-                  "const list = pm.response.json();",
+                  "const list = pm.response.json().results;",
                   "pm.test(\"Sorted by start date, descending\", () => {",
                   "    for (let i = 1; i < list.length; i++) pm.expect(list[i - 1].start_date >= list[i].start_date).to.be.true;",
                   "});"
@@ -2942,7 +3234,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
-                  "const list = pm.response.json();",
+                  "const list = pm.response.json().results;",
                   "pm.test(\"Two visits, none visited\", () => {",
                   "    pm.expect(list.length).to.eql(2);",
                   "    list.forEach(v => pm.expect(v.visited).to.be.false);",
@@ -4117,7 +4409,705 @@
       ]
     },
     {
-      "name": "10. Access control",
+      "name": "10. Pagination, search, sorting",
+      "item": [
+        {
+          "name": "Places: page 1 of 5",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const page = pm.response.json();",
+                  "pm.collectionVariables.set(\"placesTotal\", page.count);",
+                  "pm.test(\"5 places on the page\", () => pm.expect(page.results.length).to.eql(Math.min(5, page.count)));",
+                  "pm.test(\"Pages are counted\", () => pm.expect(page.total_pages).to.eql(Math.ceil(page.count / 5)));",
+                  "pm.test(\"Link to the next page\", () => {",
+                  "    pm.expect(page.previous).to.be.null;",
+                  "    if (page.count > 5) pm.expect(page.next).to.include(\"page=2\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/places/?page=1&page_size=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "places",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "5"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Places: page 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const page = pm.response.json();",
+                  "pm.test(\"Second page\", () => {",
+                  "    pm.expect(page.page).to.eql(2);",
+                  "    pm.expect(page.previous).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/places/?page=2&page_size=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "places",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "2"
+                },
+                {
+                  "key": "page_size",
+                  "value": "5"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Places: page that doesn't exist → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/places/?page=9999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "places",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "9999"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Places: page_size is limited to 50",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"At most 50\", () => pm.expect(pm.response.json().page_size).to.eql(50));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/places/?page_size=500",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "places",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "page_size",
+                  "value": "500"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Places: by category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Only food\", () => pm.response.json().results.forEach(p => pm.expect(p.category).to.eql(\"food\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/places/?category=food",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "places",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "food"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Places: search in name and address",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const plain = (s) => (s || \"\").normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\").toLowerCase();",
+                  "const list = pm.response.json().results;",
+                  "pm.test(\"Found\", () => pm.expect(list.length).to.be.above(0));",
+                  "pm.test(\"Every result matches\", () => list.forEach(p => pm.expect(plain(p.name + \" \" + p.address)).to.include(\"istanbul\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/places/?search=istanbul&page_size=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "places",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "istanbul"
+                },
+                {
+                  "key": "page_size",
+                  "value": "50"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Places: sorted by name Z→A",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().results.map(p => p.name);",
+                  "pm.test(\"First name is after the last one\", () =>",
+                  "    pm.expect(names[0].localeCompare(names[names.length - 1], \"en\", { sensitivity: \"base\" })).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/places/?ordering=-name&page_size=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "places",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "ordering",
+                  "value": "-name"
+                },
+                {
+                  "key": "page_size",
+                  "value": "50"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Places: only planned in trips",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Not more than the whole catalog\", () => pm.expect(pm.response.json().count).to.be.at.most(Number(pm.collectionVariables.get(\"placesTotal\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/places/?planned=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "places",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "planned",
+                  "value": "true"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Places: planned=maybe → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error on planned\", () => pm.expect(pm.response.json()).to.have.property(\"planned\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/places/?planned=maybe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "places",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "planned",
+                  "value": "maybe"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Places: unknown ordering → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/places/?ordering=price",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "places",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "ordering",
+                  "value": "price"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Countries: search",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Turkey is found\", () => pm.expect(pm.response.json().results.map(c => c.code)).to.include(\"TR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/countries/?search=tur",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "countries",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "tur"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Countries: visa-free, Z→A, 3 per page",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const page = pm.response.json();",
+                  "pm.test(\"At most 3, all visa-free\", () => {",
+                  "    pm.expect(page.results.length).to.be.at.most(3);",
+                  "    page.results.forEach(c => pm.expect(c.visa_free).to.be.true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/countries/?visa_free=true&ordering=-name&page_size=3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "countries",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "visa_free",
+                  "value": "true"
+                },
+                {
+                  "key": "ordering",
+                  "value": "-name"
+                },
+                {
+                  "key": "page_size",
+                  "value": "3"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Countries: most of my trips first",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json().results;",
+                  "pm.test(\"Sorted by my trips\", () => {",
+                  "    for (let i = 1; i < list.length; i++) pm.expect(list[i - 1].trips_count).to.be.at.least(list[i].trips_count);",
+                  "});",
+                  "pm.test(\"My trips are counted\", () => pm.expect(list[0].trips_count).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/countries/?ordering=-trips_count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "countries",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "ordering",
+                  "value": "-trips_count"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My trips: 1 per page",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const page = pm.response.json();",
+                  "pm.test(\"One trip, a page for every trip\", () => {",
+                  "    pm.expect(page.results.length).to.eql(1);",
+                  "    pm.expect(page.total_pages).to.eql(page.count);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/trips/?page_size=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "trips",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "page_size",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My trips: filters + sorting + page",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json().results;",
+                  "pm.test(\"Turkey, latest first\", () => {",
+                  "    list.forEach(t => pm.expect(t.country.code).to.eql(\"TR\"));",
+                  "    for (let i = 1; i < list.length; i++) pm.expect(list[i - 1].start_date >= list[i].start_date).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/trips/?country=TR&ordering=-start_date&page=1&page_size=2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "trips",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "country",
+                  "value": "TR"
+                },
+                {
+                  "key": "ordering",
+                  "value": "-start_date"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "2"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My trips: page that doesn't exist → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/trips/?page=99",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "trips",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "99"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "11. Access control",
       "item": [
         {
           "name": "Public: countries",
@@ -4489,7 +5479,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"{{username}}_2\",\n  \"password\": \"SecondPass2026!\"\n}",
+              "raw": "{\n  \"username\": \"{{username}}_2\",\n  \"password\": \"{{newPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4520,7 +5510,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Empty list\", () => pm.expect(pm.response.json().length).to.eql(0));"
+                  "pm.test(\"Empty list\", () => pm.expect(pm.response.json().results.length).to.eql(0));"
                 ]
               }
             }
@@ -4877,7 +5867,7 @@
       ]
     },
     {
-      "name": "11. Cleanup",
+      "name": "12. Cleanup",
       "item": [
         {
           "name": "Delete the copy",
@@ -5153,6 +6143,22 @@
     },
     {
       "key": "place2Id",
+      "value": ""
+    },
+    {
+      "key": "oldPassword",
+      "value": ""
+    },
+    {
+      "key": "newPassword",
+      "value": ""
+    },
+    {
+      "key": "wrongPassword",
+      "value": ""
+    },
+    {
+      "key": "placesTotal",
       "value": ""
     }
   ]
