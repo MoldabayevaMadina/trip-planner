@@ -3,6 +3,7 @@ import { useApi } from '../hooks/useApi'
 import { useAuth } from '../auth/useAuth'
 import { countriesService, placesService } from '../services'
 import { CATEGORY_ICONS } from '../utils/places'
+import { flag } from '../utils/flags'
 
 const FEATURES = [
   ['🗺', 'Day-by-day map', 'Every day of a trip has its own plan, pins and route on the map.'],
@@ -11,10 +12,6 @@ const FEATURES = [
   ['📊', 'Progress', 'Tick off places you visited and see how much of the plan is done.'],
 ]
 
-/** "TR" → 🇹🇷 (a flag is two "regional indicator" letters) */
-function flag(code) {
-  return code.toUpperCase().replace(/./g, (letter) => String.fromCodePoint(127397 + letter.charCodeAt(0)))
-}
 
 /** / — public: what the app does + data from the public API (popular places, visa-free countries). */
 export default function HomePage() {
@@ -52,7 +49,10 @@ export default function HomePage() {
       </section>
 
       <section>
-        <h2 className="section-title">Popular places among travellers</h2>
+        <div className="section-head">
+          <h2 className="section-title">Popular places among travellers</h2>
+          <Link to="/explore" className="link-more">Explore all places →</Link>
+        </div>
         {popular.loading && <p className="muted">Loading…</p>}
         {popular.error && <p className="error">{popular.error.message}</p>}
         {popular.data?.length === 0 && <p className="muted">No popular places yet.</p>}
@@ -71,7 +71,10 @@ export default function HomePage() {
       </section>
 
       <section>
-        <h2 className="section-title">Visa-free countries</h2>
+        <div className="section-head">
+          <h2 className="section-title">Visa-free countries</h2>
+          <Link to="/explore?tab=countries&visa_free=true" className="link-more">All countries →</Link>
+        </div>
         {visaFree.error && <p className="error">{visaFree.error.message}</p>}
         <div className="country-chips">
           {visaFree.data?.results.map((country) => (

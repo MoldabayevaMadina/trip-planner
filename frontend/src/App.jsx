@@ -7,6 +7,7 @@ import TripFormPage from './pages/TripFormPage'
 import TripPage from './pages/TripPage'
 import ProfilePage from './pages/ProfilePage'
 import HomePage from './pages/HomePage'
+import ExplorePage from './pages/ExplorePage'
 
 
 export default function App() {
@@ -23,6 +24,7 @@ export default function App() {
       <header className="topbar">
         <Link to="/" className="brand">🧭 <span>Trip Planner</span></Link>
         <nav>
+          <NavLink to="/explore">Explore</NavLink>
           {user && <NavLink to="/trips">My trips</NavLink>}
           {user && <NavLink to="/profile">Profile</NavLink>}
         </nav>
@@ -46,6 +48,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/explore" element={<ExplorePage />} />
 
           {/* only for logged-in users */}
           <Route element={<ProtectedRoute />}>

@@ -477,6 +477,7 @@ class VisitDetail(generics.RetrieveUpdateDestroyAPIView):
     OpenApiParameter("category", str, enum=Place.Category.values, description="Category of the place"),
     OpenApiParameter("search", str, description="Name or address contains the text"),
     OpenApiParameter("trip", int, description="Only places planned in this trip of mine (needs login)"),
+    OpenApiParameter("planned", bool, description="true: only places planned in at least one trip"),
     OpenApiParameter("ordering", str, enum=PLACE_ORDERING, description="Sort order, - means descending"),
     *PAGE_PARAMETERS,
 ])
@@ -498,6 +499,13 @@ class PlaceList(generics.ListAPIView):
         search = params.get("search")
         if search:
             qs = qs.filter(Q(name__icontains=search) | Q(address__icontains=search))
+
+        # places that are planned in at least one trip (a place stays in the catalog after its trip is deleted)
+        planned = filters.get_bool(params, "planned")
+        if planned is True:
+            qs = qs.filter(visits__isnull=False).distinct()
+        elif planned is False:
+            qs = qs.filter(visits__isnull=True)
 
         trip = filters.get_int(params, "trip")
         if trip is not None:   # places of one of my trips
