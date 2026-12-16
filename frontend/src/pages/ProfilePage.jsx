@@ -9,8 +9,8 @@ import Modal from '../components/Modal'
 /** /profile — who I am. Editing and the password change open in a dialog. Only for logged-in users. */
 export default function ProfilePage() {
   const { user, setUser } = useAuth()
-  const [dialog, setDialog] = useState(null)      // null | 'edit' | 'password'
-  const [notice, setNotice] = useState(null)      // "✓ Profile updated" after a dialog is saved
+  const [dialog, setDialog] = useState(null)      
+  const [notice, setNotice] = useState(null)    
 
   // fresh data when the page opens (e.g. the number of trips could have changed)
   useEffect(() => {

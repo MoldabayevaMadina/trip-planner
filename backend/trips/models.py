@@ -49,6 +49,7 @@ class Trip(models.Model):
     longitude = models.FloatField()
     start_date = models.DateField()
     end_date = models.DateField()
+    notes = models.TextField(blank=True, max_length=1000)   # End-term: synced with the mobile app
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

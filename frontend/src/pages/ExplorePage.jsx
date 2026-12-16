@@ -79,7 +79,7 @@ function PlacesTab({ params, setParam, goToPage }) {
   const query = {
     search: params.get('search'),
     category: params.get('category'),
-    planned: true,          // only places that are in at least one trip, not forgotten ones
+    planned: true,         
     ordering: params.get('ordering'),
     page: params.get('page'),
     page_size: 12,
